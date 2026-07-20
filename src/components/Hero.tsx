@@ -3,12 +3,12 @@ import { motion, useReducedMotion } from 'framer-motion'
 
 const ease = [0.22, 1, 0.36, 1] as const
 
-/** When slowdown begins (fraction of duration) */
-const SLOW_FROM = 0.62
-/** Slowest rate near the end — keep high enough to avoid “lag” stutter */
-const MIN_RATE = 0.45
-/** Smooth chase for rate (higher = snappier, still smooth) */
-const RATE_SMOOTH = 0.12
+/** When slowdown begins (fraction of duration) — desktop only */
+const SLOW_FROM = 0.72
+/** Slowest rate — stay high enough for smooth decode on most devices */
+const MIN_RATE = 0.55
+/** How often we may assign playbackRate (ms) */
+const RATE_UPDATE_MS = 80
 
 function clamp01(t: number) {
   return Math.min(1, Math.max(0, t))
@@ -19,16 +19,21 @@ function smoothstep(t: number) {
   return x * x * (3 - 2 * x)
 }
 
-/** Soft ease — gentle slowdown, no extreme crawl */
-function easeSlowdown(p: number) {
-  return smoothstep(p)
+function isCoarsePointer() {
+  if (typeof window === 'undefined') return true
+  return (
+    window.matchMedia('(pointer: coarse)').matches ||
+    window.matchMedia('(max-width: 768px)').matches ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+  )
 }
 
 export function Hero() {
   const reduce = useReducedMotion()
   const videoRef = useRef<HTMLVideoElement>(null)
   const rafRef = useRef(0)
-  const rateRef = useRef(1)
+  const lastRateSetRef = useRef(0)
+  const lastRateRef = useRef(1)
 
   useEffect(() => {
     if (reduce) return
@@ -37,6 +42,58 @@ export function Hero() {
     if (!video) return
 
     let alive = true
+    const mobile = isCoarsePointer()
+
+    // Mobile: native seamless loop, no playbackRate (avoids lag/stutter)
+    if (mobile) {
+      video.loop = true
+      video.playbackRate = 1
+      const play = () => {
+        void video.play().catch(() => {})
+      }
+      if (video.readyState >= 2) play()
+      else video.addEventListener('canplay', play, { once: true })
+
+      const onEnded = () => {
+        video.currentTime = 0
+        play()
+      }
+      video.addEventListener('ended', onEnded)
+
+      return () => {
+        alive = false
+        video.removeEventListener('ended', onEnded)
+        video.removeEventListener('canplay', play)
+      }
+    }
+
+    // Desktop: gentle slowdown near the end, then hard restart at 1x
+    video.loop = false
+
+    const setRate = (rate: number) => {
+      const now = performance.now()
+      const rounded = Math.round(rate * 100) / 100
+      if (Math.abs(rounded - lastRateRef.current) < 0.02) return
+      if (now - lastRateSetRef.current < RATE_UPDATE_MS) return
+      lastRateSetRef.current = now
+      lastRateRef.current = rounded
+      try {
+        video.playbackRate = rounded
+      } catch {
+        /* some browsers reject extreme rates */
+      }
+    }
+
+    const restart = () => {
+      lastRateRef.current = 1
+      try {
+        video.playbackRate = 1
+      } catch {
+        /* ignore */
+      }
+      video.currentTime = 0
+      void video.play().catch(() => {})
+    }
 
     const tick = () => {
       if (!alive || !video) return
@@ -49,33 +106,25 @@ export function Hero() {
 
       const t = clamp01(video.currentTime / duration)
 
-      // Restart cleanly — no blackout
-      if (t >= 0.998 || video.ended) {
-        rateRef.current = 1
-        video.playbackRate = 1
-        video.currentTime = 0
-        void video.play().catch(() => {})
+      if (t >= 0.995 || video.ended) {
+        restart()
         rafRef.current = requestAnimationFrame(tick)
         return
       }
 
-      let targetRate = 1
-      if (t >= SLOW_FROM) {
+      if (t < SLOW_FROM) {
+        setRate(1)
+      } else {
         const p = (t - SLOW_FROM) / (1 - SLOW_FROM)
-        targetRate = Math.max(MIN_RATE, 1 - easeSlowdown(p) * (1 - MIN_RATE))
-      }
-
-      rateRef.current += (targetRate - rateRef.current) * RATE_SMOOTH
-      if (Math.abs(rateRef.current - targetRate) < 0.002) rateRef.current = targetRate
-      if (Math.abs(video.playbackRate - rateRef.current) > 0.001) {
-        video.playbackRate = rateRef.current
+        const target = 1 - smoothstep(p) * (1 - MIN_RATE)
+        setRate(Math.max(MIN_RATE, target))
       }
 
       rafRef.current = requestAnimationFrame(tick)
     }
 
     const onReady = () => {
-      rateRef.current = 1
+      lastRateRef.current = 1
       video.playbackRate = 1
       void video.play().catch(() => {})
       cancelAnimationFrame(rafRef.current)
@@ -85,10 +134,17 @@ export function Hero() {
     if (video.readyState >= 1) onReady()
     else video.addEventListener('loadedmetadata', onReady, { once: true })
 
+    const onEnded = () => {
+      if (!alive) return
+      restart()
+    }
+    video.addEventListener('ended', onEnded)
+
     return () => {
       alive = false
       cancelAnimationFrame(rafRef.current)
       video.removeEventListener('loadedmetadata', onReady)
+      video.removeEventListener('ended', onEnded)
     }
   }, [reduce])
 
@@ -105,6 +161,7 @@ export function Hero() {
             src="/media/sss.mp4"
             muted
             playsInline
+            autoPlay
             preload="auto"
             aria-hidden
           />
