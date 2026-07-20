@@ -16,7 +16,6 @@ export const images = {
   heroFace: '/media/hero-nails.jpg',
   heroProduct: '/media/hero-polish.jpg',
   about: '/media/svc-manicure.jpg',
-  /** Красивые ресницы — блок записи */
   community: '/media/book-lashes.jpg',
 }
 
@@ -27,7 +26,7 @@ export const services = [
     price: 'от 2 200 ₽',
     image: '/media/svc-manicure.jpg',
     tag: 'хит',
-    text: 'Форма + покрытие',
+    text: 'Аппаратный или комбинированный маникюр: обработка кутикулы, идеальная форма и стойкое покрытие. Подберём оттенок под ваш стиль — от nude до яркого акцента.',
   },
   {
     id: 'pedicure',
@@ -35,7 +34,7 @@ export const services = [
     price: 'от 2 800 ₽',
     image: '/media/svc-pedicure.jpg',
     tag: null as string | null,
-    text: 'Ногти ног, уход + цвет',
+    text: 'Бережный уход за стопами и ногтями ног: гигиена, полировка, покрытие. Комфортная процедура и аккуратный результат, который держится неделями.',
   },
   {
     id: 'lashes',
@@ -43,7 +42,7 @@ export const services = [
     price: 'от 2 800 ₽',
     image: '/media/svc-lashes.jpg',
     tag: 'хит',
-    text: 'Наращивание, объём',
+    text: 'Классика, 2D–3D и fox-eye эффект. Наращивание и ламинирование с естественным объёмом — взгляд выразительнее без ежедневной туши.',
   },
   {
     id: 'brows',
@@ -51,6 +50,6 @@ export const services = [
     price: 'от 1 800 ₽',
     image: '/media/svc-brows.jpg',
     tag: null as string | null,
-    text: 'Форма и цвет',
+    text: 'Архитектура формы, окрашивание и долговременная укладка. Брови, которые подчёркивают лицо и не требуют ежедневной коррекции.',
   },
 ]
